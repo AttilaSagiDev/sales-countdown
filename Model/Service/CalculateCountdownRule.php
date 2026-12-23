@@ -152,10 +152,14 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
 
                 if ($collection->getSize() > 1) {
                     $rule = $this->calculateRulePriority($collection);
-                    $salesCountdownRule->setCountdownEndDate($rule[RuleInterface::TO_DATE]);
+                    $salesCountdownRule->setCountdownEndDate(
+                        $this->formatEndDate($rule[RuleInterface::TO_DATE], $websiteId)
+                    );
                     $salesCountdownRule->setCountdownMessage($this->getCountdownMessage($rule[RuleInterface::MESSAGE]));
                 } else {
-                    $salesCountdownRule->setCountdownEndDate($collection->getFirstItem()->getToDate());
+                    $salesCountdownRule->setCountdownEndDate(
+                        $this->formatEndDate($collection->getFirstItem()->getToDate(), $websiteId)
+                    );
                     $salesCountdownRule->setCountdownMessage(
                         $this->getCountdownMessage($collection->getFirstItem()->getMessage())
                     );
@@ -208,6 +212,27 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
         $dateTime = new \DateTime('now', new \DateTimeZone($websiteTimeZone));
 
         return $dateTime->getTimestamp();
+    }
+
+    /**
+     * Format end date
+     *
+     * @param string|null $date
+     * @param int $websiteId
+     * @return string
+     * @throws \Exception
+     */
+    private function formatEndDate(?string $date, int $websiteId): string
+    {
+        if (empty($date)) {
+            return '';
+        }
+
+        $websiteTimeZone = $this->timezone->getConfigTimezone(ScopeInterface::SCOPE_WEBSITE, $websiteId);
+        $dateTime = new \DateTime($date, new \DateTimeZone($websiteTimeZone));
+        $dateTime->setTime(23, 59, 59);
+
+        return $dateTime->format(\DateTimeInterface::ATOM);
     }
 
     /**

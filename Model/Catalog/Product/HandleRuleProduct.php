@@ -84,7 +84,8 @@ class HandleRuleProduct
                 );
                 $toTimeInAdminTimeZone = $this->parseDateByWebsiteTimeZone(
                     (string)$rule->getToDate(),
-                    (int)$websiteId
+                    (int)$websiteId,
+                    true
                 );
 
                 foreach ($productIds as $productId => $validationByWebsite) {
@@ -156,11 +157,12 @@ class HandleRuleProduct
      *
      * @param string $date
      * @param int $websiteId
+     * @param bool $endOfDay
      * @return int
      * @throws \DateMalformedStringException
      * @throws \DateInvalidTimeZoneException
      */
-    private function parseDateByWebsiteTimeZone(string $date, int $websiteId): int
+    private function parseDateByWebsiteTimeZone(string $date, int $websiteId, bool $endOfDay = false): int
     {
         if (empty($date)) {
             return 0;
@@ -168,6 +170,9 @@ class HandleRuleProduct
 
         $websiteTimeZone = $this->timezone->getConfigTimezone(ScopeInterface::SCOPE_WEBSITE, $websiteId);
         $dateTime = new \DateTime($date, new \DateTimeZone($websiteTimeZone));
+        if ($endOfDay) {
+            $dateTime->setTime(23, 59, 59);
+        }
 
         return $dateTime->getTimestamp();
     }

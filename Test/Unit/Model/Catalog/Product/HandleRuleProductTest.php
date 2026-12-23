@@ -134,7 +134,9 @@ class HandleRuleProductTest extends TestCase
                         $rows[0][RuleInterface::RULE_ID] === $ruleId &&
                         $rows[0]['product_id'] === $productId &&
                         $rows[0]['customer_group_id'] === $customerGroupId &&
-                        $rows[0]['website_id'] === $websiteId;
+                        $rows[0]['website_id'] === $websiteId &&
+                        $rows[0]['from_time'] === 1704067200 && // 2024-01-01 00:00:00 UTC
+                        $rows[0]['to_time'] === 1704239999;     // 2024-01-02 23:59:59 UTC
                 })
             );
 

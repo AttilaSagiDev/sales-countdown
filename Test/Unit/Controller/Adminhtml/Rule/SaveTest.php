@@ -279,7 +279,7 @@ class SaveTest extends TestCase
 
         $this->dataPersistor->expects($this->once())
             ->method('set')
-            ->with('sales_countdown_rule', $this->isType('array'));
+            ->with('sales_countdown_rule', $this->isArray());
 
         $this->action->expects($this->once())
             ->method('_redirect');
