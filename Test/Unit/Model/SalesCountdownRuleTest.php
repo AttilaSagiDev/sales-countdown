@@ -43,6 +43,7 @@ class SalesCountdownRuleTest extends TestCase
     public function testGetCountdownEndDateDefault(): void
     {
         $this->assertNull($this->model->getData(SalesCountdownRuleInterface::COUNTDOWN_END_DATE));
+        $this->assertSame('', $this->model->getCountdownEndDate());
     }
 
     public function testGetCountdownMessageDefault(): void

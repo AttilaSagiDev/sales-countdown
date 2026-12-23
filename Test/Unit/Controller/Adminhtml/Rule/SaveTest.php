@@ -281,8 +281,11 @@ class SaveTest extends TestCase
             ->method('set')
             ->with('sales_countdown_rule', $this->isArray());
 
+        $this->ruleModel->method('getRuleId')->willReturn(5);
+
         $this->action->expects($this->once())
-            ->method('_redirect');
+            ->method('_redirect')
+            ->with('sales_countdown/*/edit', ['rule_id' => 5]);
 
         $result = $this->action->execute();
         $this->assertNull($result);

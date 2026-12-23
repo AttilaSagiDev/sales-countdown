@@ -20,6 +20,7 @@ use Psr\Log\LoggerInterface;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Framework\Api\AttributeInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\TestFramework\Unit\Helper\ObjectManager;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -183,6 +184,33 @@ class SpecialPriceCalculateTest extends TestCase
             ->method('setCountdownMessage')
             ->with('')
             ->willReturnSelf();
+
+        $result = $this->model->calculateEndDate($productId);
+        $this->assertSame($this->countdownMock, $result);
+    }
+
+    public function testCalculateEndDateProductNotFound(): void
+    {
+        $productId = 99999;
+
+        $this->productRepositoryMock->expects($this->once())
+            ->method('getById')
+            ->with($productId)
+            ->willThrowException(
+                new NoSuchEntityException(__('The product with ID "%1" does not exist.', $productId))
+            );
+
+        $this->countdownMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->countdownMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
+        $this->loggerMock->expects($this->never())->method('error');
+        $this->loggerMock->expects($this->never())->method('critical');
 
         $result = $this->model->calculateEndDate($productId);
         $this->assertSame($this->countdownMock, $result);

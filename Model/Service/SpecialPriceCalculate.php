@@ -16,6 +16,7 @@ use Magento\Framework\Escaper;
 use Psr\Log\LoggerInterface;
 use Space\SalesCountdown\Api\Data\SpecialPriceCountdownInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Store\Model\ScopeInterface;
 
@@ -98,6 +99,9 @@ class SpecialPriceCalculate implements SpecialPriceCalculateInterface
                 $salesCountdown->setCountdownEndDate('');
                 $salesCountdown->setCountdownMessage('');
             }
+        } catch (NoSuchEntityException $e) {
+            $salesCountdown->setCountdownEndDate('');
+            $salesCountdown->setCountdownMessage('');
         } catch (LocalizedException $e) {
             $this->logger->error($e->getMessage());
         } catch (\Exception $e) {
