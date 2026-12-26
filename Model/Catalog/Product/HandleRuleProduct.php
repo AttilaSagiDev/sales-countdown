@@ -74,7 +74,9 @@ class HandleRuleProduct
             $ruleId = $rule->getRuleId();
             $customerGroupIds = $rule->getCustomerGroupIds();
 
-            $this->removeCurrentRuleProducts($ruleId);
+            if (!$this->removeRuleProducts($ruleId)) {
+                return false;
+            }
 
             $rows = [];
             foreach ($websiteIds as $websiteId) {
@@ -181,14 +183,20 @@ class HandleRuleProduct
      * Remove all products of the rule
      *
      * @param int $ruleId
-     * @return void
+     * @return bool
      */
-    private function removeCurrentRuleProducts(int $ruleId): void
+    public function removeRuleProducts(int $ruleId): bool
     {
-        $connection = $this->resourceConnection->getConnection();
-        $connection->delete(
-            $connection->getTableName(self::TABLE_NAME),
-            $connection->quoteInto('rule_id=?', $ruleId)
-        );
+        try {
+            $this->resourceConnection->getConnection()->delete(
+                $this->resourceConnection->getTableName(self::TABLE_NAME),
+                ['rule_id = ?' => $ruleId]
+            );
+        } catch (\Exception $e) {
+            $this->logger->critical($e->getMessage());
+            return false;
+        }
+
+        return true;
     }
 }
