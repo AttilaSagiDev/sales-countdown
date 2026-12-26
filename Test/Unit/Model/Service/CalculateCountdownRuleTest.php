@@ -421,6 +421,15 @@ class CalculateCountdownRuleTest extends TestCase
             ->method('error')
             ->with($exceptionMessage);
 
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
         $result = $this->model->calculateByProductId($productId);
         $this->assertSame($this->salesCountdownRuleMock, $result);
     }
@@ -437,6 +446,15 @@ class CalculateCountdownRuleTest extends TestCase
         $this->loggerMock->expects($this->once())
             ->method('critical')
             ->with($exceptionMessage);
+
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
 
         $result = $this->model->calculateByProductId($productId);
         $this->assertSame($this->salesCountdownRuleMock, $result);

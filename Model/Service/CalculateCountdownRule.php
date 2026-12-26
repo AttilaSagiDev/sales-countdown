@@ -175,8 +175,12 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
             }
         } catch (LocalizedException $e) {
             $this->logger->error($e->getMessage());
+            $salesCountdownRule->setCountdownEndDate('');
+            $salesCountdownRule->setCountdownMessage('');
         } catch (\Exception $e) {
             $this->logger->critical($e->getMessage());
+            $salesCountdownRule->setCountdownEndDate('');
+            $salesCountdownRule->setCountdownMessage('');
         }
 
         return $salesCountdownRule;
