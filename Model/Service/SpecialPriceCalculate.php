@@ -87,6 +87,11 @@ class SpecialPriceCalculate implements SpecialPriceCalculateInterface
     public function calculateEndDate(int $productId): SpecialPriceCountdownInterface
     {
         $salesCountdown = $this->countdownFactory->create();
+        if (!$this->config->isEnabled()) {
+            $salesCountdown->setCountdownEndDate('');
+            $salesCountdown->setCountdownMessage('');
+            return $salesCountdown;
+        }
         try {
             $product = $this->productRepository->getById($productId);
             if ($product->getId() > 0

@@ -119,6 +119,11 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
     public function calculateByProductId(int $productId): SalesCountdownRuleInterface
     {
         $salesCountdownRule = $this->salesCountdownRuleFactory->create();
+        if (!$this->config->isEnabled()) {
+            $salesCountdownRule->setCountdownEndDate('');
+            $salesCountdownRule->setCountdownMessage('');
+            return $salesCountdownRule;
+        }
         try {
             $storeId = (int)$this->storeManager->getStore()->getId();
             $storeId = $storeId === 0 ? $this->storeManager->getDefaultStoreView()->getId() : $storeId;

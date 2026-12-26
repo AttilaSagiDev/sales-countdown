@@ -95,6 +95,13 @@ class CalculateCountdownRuleTest extends TestCase
      */
     private LoggerInterface|MockObject $loggerMock;
 
+    /**
+     * Module enabled flag returned by the config mock
+     *
+     * @var bool
+     */
+    private bool $isEnabled = true;
+
     protected function setUp(): void
     {
         $objectManager = new ObjectManager($this);
@@ -121,6 +128,10 @@ class CalculateCountdownRuleTest extends TestCase
         $this->salesCountdownRuleFactoryMock->expects($this->any())
             ->method('create')
             ->willReturn($this->salesCountdownRuleMock);
+
+        $this->configMock->expects($this->any())
+            ->method('isEnabled')
+            ->willReturnCallback(fn (): bool => $this->isEnabled);
 
         $this->storeManagerMock->expects($this->any())
             ->method('getStore')
@@ -164,6 +175,26 @@ class CalculateCountdownRuleTest extends TestCase
                 'logger' => $this->loggerMock
             ]
         );
+    }
+
+    public function testCalculateByProductIdDisabled(): void
+    {
+        $this->isEnabled = false;
+
+        $this->resourceRuleMock->expects($this->never())->method('getRulesFromProduct');
+        $this->collectionFactoryMock->expects($this->never())->method('create');
+
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
+        $result = $this->model->calculateByProductId(1);
+        $this->assertSame($this->salesCountdownRuleMock, $result);
     }
 
     public function testCalculateByProductIdNoRules(): void
