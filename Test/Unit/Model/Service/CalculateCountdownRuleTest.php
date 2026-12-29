@@ -95,6 +95,13 @@ class CalculateCountdownRuleTest extends TestCase
      */
     private LoggerInterface|MockObject $loggerMock;
 
+    /**
+     * Module enabled flag returned by the config mock
+     *
+     * @var bool
+     */
+    private bool $isEnabled = true;
+
     protected function setUp(): void
     {
         $objectManager = new ObjectManager($this);
@@ -121,6 +128,10 @@ class CalculateCountdownRuleTest extends TestCase
         $this->salesCountdownRuleFactoryMock->expects($this->any())
             ->method('create')
             ->willReturn($this->salesCountdownRuleMock);
+
+        $this->configMock->expects($this->any())
+            ->method('isEnabled')
+            ->willReturnCallback(fn (): bool => $this->isEnabled);
 
         $this->storeManagerMock->expects($this->any())
             ->method('getStore')
@@ -166,6 +177,26 @@ class CalculateCountdownRuleTest extends TestCase
         );
     }
 
+    public function testCalculateByProductIdDisabled(): void
+    {
+        $this->isEnabled = false;
+
+        $this->resourceRuleMock->expects($this->never())->method('getRulesFromProduct');
+        $this->collectionFactoryMock->expects($this->never())->method('create');
+
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
+        $result = $this->model->calculateByProductId(1);
+        $this->assertSame($this->salesCountdownRuleMock, $result);
+    }
+
     public function testCalculateByProductIdNoRules(): void
     {
         $productId = 1;
@@ -186,11 +217,55 @@ class CalculateCountdownRuleTest extends TestCase
         $this->assertSame($this->salesCountdownRuleMock, $result);
     }
 
+    public function testCalculateByProductIdInactiveRuleOnly(): void
+    {
+        $productId = 1;
+
+        $this->resourceRuleMock->expects($this->once())
+            ->method('getRulesFromProduct')
+            ->willReturn([['rule_id' => 10]]);
+
+        $this->collectionFactoryMock->expects($this->once())
+            ->method('create')
+            ->willReturn($this->collectionMock);
+
+        $this->collectionMock->expects($this->once())
+            ->method('addFieldToSelect')
+            ->willReturnSelf();
+        $this->collectionMock->expects($this->any())
+            ->method('addFieldToFilter')
+            ->willReturnSelf();
+        $this->collectionMock->expects($this->any())
+            ->method('addOrder')
+            ->willReturnSelf();
+        $this->collectionMock->expects($this->once())
+            ->method('getSize')
+            ->willReturn(0);
+        $this->collectionMock->expects($this->never())
+            ->method('getFirstItem');
+
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
+        $this->loggerMock->expects($this->never())->method('error');
+        $this->loggerMock->expects($this->never())->method('critical');
+
+        $result = $this->model->calculateByProductId($productId);
+        $this->assertSame($this->salesCountdownRuleMock, $result);
+    }
+
     public function testCalculateByProductIdSingleRule(): void
     {
         $productId = 1;
         $ruleId = 10;
-        $endDate = '2024-12-31 23:59:59';
+        $endDate = '2024-12-31';
+        $expectedEndDate = '2024-12-31T23:59:59+00:00';
         $message = 'Single rule message';
 
         $this->resourceRuleMock->expects($this->once())
@@ -230,12 +305,68 @@ class CalculateCountdownRuleTest extends TestCase
 
         $this->salesCountdownRuleMock->expects($this->once())
             ->method('setCountdownEndDate')
-            ->with($endDate)
+            ->with($expectedEndDate)
             ->willReturnSelf();
         $this->salesCountdownRuleMock->expects($this->once())
             ->method('setCountdownMessage')
             ->with($message)
             ->willReturnSelf();
+
+        $result = $this->model->calculateByProductId($productId);
+        $this->assertSame($this->salesCountdownRuleMock, $result);
+    }
+
+    public function testCalculateByProductIdRuleWithoutEndDate(): void
+    {
+        $productId = 1;
+        $ruleId = 10;
+        $message = 'Rule without end date';
+
+        $this->resourceRuleMock->expects($this->once())
+            ->method('getRulesFromProduct')
+            ->willReturn([['rule_id' => $ruleId]]);
+
+        $this->collectionFactoryMock->expects($this->once())
+            ->method('create')
+            ->willReturn($this->collectionMock);
+
+        $this->collectionMock->expects($this->once())
+            ->method('addFieldToSelect')
+            ->willReturnSelf();
+        $this->collectionMock->expects($this->any())
+            ->method('addFieldToFilter')
+            ->willReturnSelf();
+        $this->collectionMock->expects($this->any())
+            ->method('addOrder')
+            ->willReturnSelf();
+        $this->collectionMock->expects($this->once())
+            ->method('getSize')
+            ->willReturn(1);
+
+        $ruleModelMock = $this->getMockBuilder(SalesCountdownRuleModel::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getToDate', 'getMessage'])
+            ->getMock();
+        $ruleModelMock->expects($this->atLeastOnce())->method('getToDate')->willReturn(null);
+        $ruleModelMock->expects($this->atLeastOnce())->method('getMessage')->willReturn($message);
+
+        $this->collectionMock->expects($this->atLeastOnce())
+            ->method('getFirstItem')
+            ->willReturn($ruleModelMock);
+
+        $this->configMock->expects($this->any())->method('isShowCountdown')->willReturn(true);
+        $this->configMock->expects($this->any())->method('getCountdownText')->willReturn('Default text');
+
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with($message)
+            ->willReturnSelf();
+
+        $this->loggerMock->expects($this->never())->method('critical');
 
         $result = $this->model->calculateByProductId($productId);
         $this->assertSame($this->salesCountdownRuleMock, $result);
@@ -248,6 +379,7 @@ class CalculateCountdownRuleTest extends TestCase
         $ruleId2 = 20;
         $endDate1 = '2024-12-31 23:59:59';
         $endDate2 = '2025-01-15 12:00:00';
+        $expectedEndDate1 = '2024-12-31T23:59:59+00:00';
         $message1 = 'Rule 1 message';
         $message2 = 'Rule 2 message';
 
@@ -308,7 +440,7 @@ class CalculateCountdownRuleTest extends TestCase
 
         $this->salesCountdownRuleMock->expects($this->once())
             ->method('setCountdownEndDate')
-            ->with($endDate1)
+            ->with($expectedEndDate1)
             ->willReturnSelf();
         $this->salesCountdownRuleMock->expects($this->once())
             ->method('setCountdownMessage')
@@ -332,6 +464,15 @@ class CalculateCountdownRuleTest extends TestCase
             ->method('error')
             ->with($exceptionMessage);
 
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
         $result = $this->model->calculateByProductId($productId);
         $this->assertSame($this->salesCountdownRuleMock, $result);
     }
@@ -348,6 +489,15 @@ class CalculateCountdownRuleTest extends TestCase
         $this->loggerMock->expects($this->once())
             ->method('critical')
             ->with($exceptionMessage);
+
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->salesCountdownRuleMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
 
         $result = $this->model->calculateByProductId($productId);
         $this->assertSame($this->salesCountdownRuleMock, $result);

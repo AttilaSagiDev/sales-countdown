@@ -11,6 +11,7 @@ namespace Space\SalesCountdown\Test\Unit\ViewModel\Catalog\Product\View;
 use Magento\Catalog\Model\Product;
 use Magento\Framework\Api\AttributeInterface;
 use Magento\Framework\Registry;
+use Magento\Framework\Serialize\Serializer\Json;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -55,7 +56,8 @@ class SalesCountdownTest extends TestCase
         $this->salesCountdown = new SalesCountdown(
             $this->registryMock,
             $this->storeManagerMock,
-            $this->configMock
+            $this->configMock,
+            new Json()
         );
     }
 
@@ -157,5 +159,45 @@ class SalesCountdownTest extends TestCase
             ->willReturn($storeCode);
 
         $this->assertEquals($storeCode, $this->salesCountdown->getStoreCode());
+    }
+
+    public function testGetWidgetConfigJson(): void
+    {
+        $storeMock = $this->createMock(StoreInterface::class);
+        $storeMock->expects($this->once())
+            ->method('getCode')
+            ->willReturn('default');
+
+        $this->storeManagerMock->expects($this->once())
+            ->method('getStore')
+            ->willReturn($storeMock);
+
+        $this->registryMock->expects($this->atLeastOnce())
+            ->method('registry')
+            ->with('product')
+            ->willReturn($this->productMock);
+
+        $this->productMock->expects($this->once())
+            ->method('getId')
+            ->willReturn('1');
+
+        $this->productMock->expects($this->once())
+            ->method('getCustomAttribute')
+            ->with('special_to_date')
+            ->willReturn($this->createMock(AttributeInterface::class));
+
+        $this->configMock->expects($this->once())
+            ->method('isShowCountdown')
+            ->willReturn(true);
+
+        $this->configMock->expects($this->once())
+            ->method('isShowSeconds')
+            ->willReturn(false);
+
+        $this->assertSame(
+            '{"productId":1,"storeCode":"default","hasSpecialPriceToDate":true,'
+            . '"isShowCountdown":true,"isShowSeconds":false}',
+            $this->salesCountdown->getWidgetConfigJson()
+        );
     }
 }

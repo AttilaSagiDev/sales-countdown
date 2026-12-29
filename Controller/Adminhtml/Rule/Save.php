@@ -143,7 +143,7 @@ class Save extends Action implements HttpPostActionInterface
                     }
                     $this->_getSession()->setPageData($data);
                     $this->dataPersistor->set('sales_countdown_rule', $data);
-                    $this->_redirect(self::EDIT_URL, ['id' => $model->getRuleId()]);
+                    $this->_redirect(self::EDIT_URL, ['rule_id' => $model->getRuleId()]);
                     return null;
                 }
 

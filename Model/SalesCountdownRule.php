@@ -20,7 +20,7 @@ class SalesCountdownRule extends AbstractModel implements SalesCountdownRuleInte
      */
     public function getCountdownEndDate(): string
     {
-        return $this->getData(self::COUNTDOWN_END_DATE);
+        return (string)$this->getData(self::COUNTDOWN_END_DATE);
     }
 
     /**

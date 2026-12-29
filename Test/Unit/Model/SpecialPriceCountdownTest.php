@@ -43,10 +43,12 @@ class SpecialPriceCountdownTest extends TestCase
     public function testGetCountdownEndDateDefault(): void
     {
         $this->assertNull($this->model->getData(SpecialPriceCountdownInterface::COUNTDOWN_END_DATE));
+        $this->assertSame('', $this->model->getCountdownEndDate());
     }
 
     public function testGetCountdownMessageDefault(): void
     {
         $this->assertNull($this->model->getData(SpecialPriceCountdownInterface::COUNTDOWN_MESSAGE));
+        $this->assertSame('', $this->model->getCountdownMessage());
     }
 }
