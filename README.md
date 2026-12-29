@@ -65,6 +65,10 @@ Show Seconds: Please select to show the seconds or not.
 
 ## Change Log ##
 
+Version 1.1.0 - Dec 29, 2026
+- Fixes and updates
+- Additional optimizations
+
 Version 1.0.0 - Aug 22, 2026
 - Compatibility with Magento Community Edition 2.4.x
 - Compatibility with Adobe Commerce 2.4.x
