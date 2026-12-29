@@ -13,7 +13,6 @@ define([
 
     $.widget('mage.salesCountdown', {
         options: {
-            selectorId: '#sales-countdown',
             replaceString: '%c',
             productId: null,
             storeCode: null,
@@ -35,7 +34,7 @@ define([
 
             const ruleUrl = urlBuilder.build(`/rest/${storeCode}/V1/salesCountdownRule/${productId}`);
 
-            if (parseInt(hasSpecialPriceToDate)) {
+            if (hasSpecialPriceToDate) {
                 this._callApi(
                     urlBuilder.build(`/rest/${storeCode}/V1/specialPriceCalculate/${productId}`),
                     () => this._callApi(ruleUrl)
@@ -74,7 +73,7 @@ define([
          * @private
          */
         _displayMessage: function (result) {
-            const $element = $(this.options.selectorId);
+            const $element = this.element;
 
             if ($element.length &&
                 result &&
@@ -100,7 +99,7 @@ define([
          * @private
          */
         _startCountdown: function (endDate, message, $element) {
-            const isShowCountdown = !!parseInt(this.options.isShowCountdown);
+            const isShowCountdown = !!this.options.isShowCountdown;
             const endTime = new Date(endDate).getTime();
 
             if (this._isExpired(endTime)) {
@@ -137,7 +136,7 @@ define([
          */
         _calculateCountdown: function (endTime) {
             const distance = endTime - Date.now();
-            const isShowSeconds = !!parseInt(this.options.isShowSeconds);
+            const isShowSeconds = !!this.options.isShowSeconds;
 
             if (distance < 0) {
                 return { text: '', distance };

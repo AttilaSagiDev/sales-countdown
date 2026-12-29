@@ -10,6 +10,7 @@ namespace Space\SalesCountdown\ViewModel\Catalog\Product\View;
 
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Framework\Registry;
+use Magento\Framework\Serialize\Serializer\Json;
 use Magento\Store\Model\StoreManagerInterface;
 use Space\SalesCountdown\Api\Data\ConfigInterface;
 use Magento\Catalog\Model\Product;
@@ -33,20 +34,45 @@ class SalesCountdown implements ArgumentInterface
     private ConfigInterface $config;
 
     /**
+     * @var Json
+     */
+    private Json $json;
+
+    /**
      * Constructor
      *
      * @param Registry $registry
      * @param StoreManagerInterface $storeManager
      * @param ConfigInterface $config
+     * @param Json $json
      */
     public function __construct(
         Registry $registry,
         StoreManagerInterface $storeManager,
-        ConfigInterface $config
+        ConfigInterface $config,
+        Json  $json
     ) {
         $this->registry = $registry;
         $this->storeManager = $storeManager;
         $this->config = $config;
+        $this->json = $json;
+    }
+
+    /**
+     * Get the countdown widget
+     *
+     * @return string
+     * @throws NoSuchEntityException
+     */
+    public function getWidgetConfigJson(): string
+    {
+        return $this->json->serialize([
+            'productId' => $this->getProductId(),
+            'storeCode' => $this->getStoreCode(),
+            'hasSpecialPriceToDate' => $this->hasSpecialPriceToDate(),
+            'isShowCountdown' => $this->isShowCountdown(),
+            'isShowSeconds' => $this->isShowSeconds(),
+        ]);
     }
 
     /**
