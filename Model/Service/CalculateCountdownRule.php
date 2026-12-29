@@ -155,7 +155,11 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
                     ->addOrder(RuleInterface::TO_DATE, 'ASC')
                     ->addOrder(RuleInterface::SORT_ORDER, 'ASC');
 
-                if ($collection->getSize() > 1) {
+                $ruleCount = $collection->getSize();
+                if ($ruleCount === 0) {
+                    $salesCountdownRule->setCountdownEndDate('');
+                    $salesCountdownRule->setCountdownMessage('');
+                } elseif ($ruleCount > 1) {
                     $rule = $this->calculateRulePriority($collection);
                     $salesCountdownRule->setCountdownEndDate(
                         $this->formatEndDate($rule[RuleInterface::TO_DATE], $websiteId)
