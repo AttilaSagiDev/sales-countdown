@@ -105,17 +105,9 @@ class HandleRuleProductTest extends TestCase
             ->method('getTableName')
             ->willReturn('sales_countdown_rule_product');
 
-        $this->connectionMock->expects($this->atLeastOnce())
-            ->method('getTableName')
-            ->willReturn('sales_countdown_rule_product');
-
         $this->connectionMock->expects($this->once())
             ->method('delete')
-            ->with('sales_countdown_rule_product', "rule_id='1'");
-
-        $this->connectionMock->expects($this->once())
-            ->method('quoteInto')
-            ->willReturn("rule_id='1'");
+            ->with('sales_countdown_rule_product', ['rule_id = ?' => $ruleId]);
 
         $this->timezoneMock->expects($this->exactly(2))
             ->method('getConfigTimezone')
@@ -134,7 +126,9 @@ class HandleRuleProductTest extends TestCase
                         $rows[0][RuleInterface::RULE_ID] === $ruleId &&
                         $rows[0]['product_id'] === $productId &&
                         $rows[0]['customer_group_id'] === $customerGroupId &&
-                        $rows[0]['website_id'] === $websiteId;
+                        $rows[0]['website_id'] === $websiteId &&
+                        $rows[0]['from_time'] === 1704067200 &&
+                        $rows[0]['to_time'] === 1704239999;
                 })
             );
 
@@ -153,10 +147,44 @@ class HandleRuleProductTest extends TestCase
             ->method('delete')
             ->willThrowException(new \Exception('DB Error'));
 
+        $this->connectionMock->expects($this->never())->method('insertMultiple');
+
         $this->loggerMock->expects($this->once())
             ->method('critical')
             ->with('DB Error');
 
         $this->assertFalse($this->model->execute($ruleMock, []));
+    }
+
+    public function testRemoveRuleProducts(): void
+    {
+        $ruleId = 5;
+
+        $this->resourceConnectionMock->expects($this->once())
+            ->method('getTableName')
+            ->with('sales_countdown_rule_product')
+            ->willReturn('prefix_sales_countdown_rule_product');
+
+        $this->connectionMock->expects($this->once())
+            ->method('delete')
+            ->with('prefix_sales_countdown_rule_product', ['rule_id = ?' => $ruleId])
+            ->willReturn(3);
+
+        $this->loggerMock->expects($this->never())->method('critical');
+
+        $this->assertTrue($this->model->removeRuleProducts($ruleId));
+    }
+
+    public function testRemoveRuleProductsException(): void
+    {
+        $this->connectionMock->expects($this->once())
+            ->method('delete')
+            ->willThrowException(new \Exception('DB Error'));
+
+        $this->loggerMock->expects($this->once())
+            ->method('critical')
+            ->with('DB Error');
+
+        $this->assertFalse($this->model->removeRuleProducts(5));
     }
 }

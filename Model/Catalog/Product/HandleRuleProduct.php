@@ -74,7 +74,9 @@ class HandleRuleProduct
             $ruleId = $rule->getRuleId();
             $customerGroupIds = $rule->getCustomerGroupIds();
 
-            $this->removeCurrentRuleProducts($ruleId);
+            if (!$this->removeRuleProducts($ruleId)) {
+                return false;
+            }
 
             $rows = [];
             foreach ($websiteIds as $websiteId) {
@@ -84,7 +86,8 @@ class HandleRuleProduct
                 );
                 $toTimeInAdminTimeZone = $this->parseDateByWebsiteTimeZone(
                     (string)$rule->getToDate(),
-                    (int)$websiteId
+                    (int)$websiteId,
+                    true
                 );
 
                 foreach ($productIds as $productId => $validationByWebsite) {
@@ -156,11 +159,12 @@ class HandleRuleProduct
      *
      * @param string $date
      * @param int $websiteId
+     * @param bool $endOfDay
      * @return int
      * @throws \DateMalformedStringException
      * @throws \DateInvalidTimeZoneException
      */
-    private function parseDateByWebsiteTimeZone(string $date, int $websiteId): int
+    private function parseDateByWebsiteTimeZone(string $date, int $websiteId, bool $endOfDay = false): int
     {
         if (empty($date)) {
             return 0;
@@ -168,6 +172,9 @@ class HandleRuleProduct
 
         $websiteTimeZone = $this->timezone->getConfigTimezone(ScopeInterface::SCOPE_WEBSITE, $websiteId);
         $dateTime = new \DateTime($date, new \DateTimeZone($websiteTimeZone));
+        if ($endOfDay) {
+            $dateTime->setTime(23, 59, 59);
+        }
 
         return $dateTime->getTimestamp();
     }
@@ -176,14 +183,20 @@ class HandleRuleProduct
      * Remove all products of the rule
      *
      * @param int $ruleId
-     * @return void
+     * @return bool
      */
-    private function removeCurrentRuleProducts(int $ruleId): void
+    public function removeRuleProducts(int $ruleId): bool
     {
-        $connection = $this->resourceConnection->getConnection();
-        $connection->delete(
-            $connection->getTableName(self::TABLE_NAME),
-            $connection->quoteInto('rule_id=?', $ruleId)
-        );
+        try {
+            $this->resourceConnection->getConnection()->delete(
+                $this->resourceConnection->getTableName(self::TABLE_NAME),
+                ['rule_id = ?' => $ruleId]
+            );
+        } catch (\Exception $e) {
+            $this->logger->critical($e->getMessage());
+            return false;
+        }
+
+        return true;
     }
 }

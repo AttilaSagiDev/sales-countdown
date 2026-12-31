@@ -13,7 +13,6 @@ define([
 
     $.widget('mage.salesCountdown', {
         options: {
-            selectorId: '#sales-countdown',
             replaceString: '%c',
             productId: null,
             storeCode: null,
@@ -29,48 +28,66 @@ define([
         _create: function () {
             const { productId, storeCode, hasSpecialPriceToDate } = this.options;
 
-            if (productId && storeCode) {
-                const endpoint = parseInt(hasSpecialPriceToDate)
-                    ? `/rest/${storeCode}/V1/specialPriceCalculate/${productId}`
-                    : `/rest/${storeCode}/V1/salesCountdownRule/${productId}`;
+            if (!productId || !storeCode) {
+                return;
+            }
 
-                this._callApi(urlBuilder.build(endpoint));
+            const ruleUrl = urlBuilder.build(`/rest/${storeCode}/V1/salesCountdownRule/${productId}`);
+
+            if (hasSpecialPriceToDate) {
+                this._callApi(
+                    urlBuilder.build(`/rest/${storeCode}/V1/specialPriceCalculate/${productId}`),
+                    () => this._callApi(ruleUrl)
+                );
+            } else {
+                this._callApi(ruleUrl);
             }
         },
 
         /**
          * Fetch countdown data from API
          * @param {String} serviceUrl
+         * @param {Function} [onNoCountdown]
          * @private
          */
-        _callApi: function (serviceUrl) {
+        _callApi: function (serviceUrl, onNoCountdown) {
             storage.get(serviceUrl, true, 'application/json', {})
-                .done(this._displayMessage.bind(this))
-                .fail(function (response) {
+                .done((result) => {
+                    if (!this._displayMessage(result) && onNoCountdown) {
+                        onNoCountdown();
+                    }
+                })
+                .fail((response) => {
                     // Enable for debug
                     // console.error(response);
+                    if (onNoCountdown) {
+                        onNoCountdown();
+                    }
                 });
         },
 
         /**
          * Process and display the countdown message
          * @param {Object} result
+         * @return {Boolean}
          * @private
          */
         _displayMessage: function (result) {
-            const $element = $(this.options.selectorId);
+            const $element = this.element;
 
             if ($element.length &&
                 result &&
                 result.countdown_end_date &&
                 result.countdown_message
             ) {
-                this._startCountdown(
+                return this._startCountdown(
                     result.countdown_end_date,
                     result.countdown_message,
                     $element
                 );
             }
+
+            return false;
         },
 
         /**
@@ -78,14 +95,15 @@ define([
          * @param {String} endDate
          * @param {String} message
          * @param {jQuery} $element
+         * @return {Boolean}
          * @private
          */
         _startCountdown: function (endDate, message, $element) {
-            const isShowCountdown = !!parseInt(this.options.isShowCountdown);
+            const isShowCountdown = !!this.options.isShowCountdown;
             const endTime = new Date(endDate).getTime();
 
             if (this._isExpired(endTime)) {
-                return;
+                return false;
             }
 
             if (isShowCountdown && message.includes(this.options.replaceString)) {
@@ -106,6 +124,8 @@ define([
             } else {
                 $element.html(message).removeClass('no-display');
             }
+
+            return true;
         },
 
         /**
@@ -116,7 +136,7 @@ define([
          */
         _calculateCountdown: function (endTime) {
             const distance = endTime - Date.now();
-            const isShowSeconds = !!parseInt(this.options.isShowSeconds);
+            const isShowSeconds = !!this.options.isShowSeconds;
 
             if (distance < 0) {
                 return { text: '', distance };

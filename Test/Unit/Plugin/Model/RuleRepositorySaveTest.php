@@ -59,6 +59,7 @@ class RuleRepositorySaveTest extends TestCase
         $ruleMock->expects($this->once())->method('isActive')->willReturn(false);
 
         $this->catalogProductsMock->expects($this->never())->method('getMatchingProductIds');
+        $this->handleRuleProductMock->expects($this->never())->method('removeRuleProducts');
 
         $result = $this->model->afterSave($subjectMock, $ruleMock, $ruleMock);
         $this->assertSame($ruleMock, $result);
@@ -79,6 +80,7 @@ class RuleRepositorySaveTest extends TestCase
         $this->handleRuleProductMock->expects($this->once())
             ->method('execute')
             ->with($ruleMock, $productIds);
+        $this->handleRuleProductMock->expects($this->never())->method('removeRuleProducts');
 
         $result = $this->model->afterSave($subjectMock, $ruleMock, $ruleMock);
         $this->assertSame($ruleMock, $result);
@@ -96,6 +98,11 @@ class RuleRepositorySaveTest extends TestCase
             ->willReturn([]);
 
         $this->handleRuleProductMock->expects($this->never())->method('execute');
+        $ruleMock->method('getRuleId')->willReturn(5);
+        $this->handleRuleProductMock->expects($this->once())
+            ->method('removeRuleProducts')
+            ->with(5)
+            ->willReturn(true);
 
         $result = $this->model->afterSave($subjectMock, $ruleMock, $ruleMock);
         $this->assertSame($ruleMock, $result);

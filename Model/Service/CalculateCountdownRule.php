@@ -119,6 +119,11 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
     public function calculateByProductId(int $productId): SalesCountdownRuleInterface
     {
         $salesCountdownRule = $this->salesCountdownRuleFactory->create();
+        if (!$this->config->isEnabled()) {
+            $salesCountdownRule->setCountdownEndDate('');
+            $salesCountdownRule->setCountdownMessage('');
+            return $salesCountdownRule;
+        }
         try {
             $storeId = (int)$this->storeManager->getStore()->getId();
             $storeId = $storeId === 0 ? $this->storeManager->getDefaultStoreView()->getId() : $storeId;
@@ -150,12 +155,20 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
                     ->addOrder(RuleInterface::TO_DATE, 'ASC')
                     ->addOrder(RuleInterface::SORT_ORDER, 'ASC');
 
-                if ($collection->getSize() > 1) {
+                $ruleCount = $collection->getSize();
+                if ($ruleCount === 0) {
+                    $salesCountdownRule->setCountdownEndDate('');
+                    $salesCountdownRule->setCountdownMessage('');
+                } elseif ($ruleCount > 1) {
                     $rule = $this->calculateRulePriority($collection);
-                    $salesCountdownRule->setCountdownEndDate($rule[RuleInterface::TO_DATE]);
+                    $salesCountdownRule->setCountdownEndDate(
+                        $this->formatEndDate($rule[RuleInterface::TO_DATE], $websiteId)
+                    );
                     $salesCountdownRule->setCountdownMessage($this->getCountdownMessage($rule[RuleInterface::MESSAGE]));
                 } else {
-                    $salesCountdownRule->setCountdownEndDate($collection->getFirstItem()->getToDate());
+                    $salesCountdownRule->setCountdownEndDate(
+                        $this->formatEndDate($collection->getFirstItem()->getToDate(), $websiteId)
+                    );
                     $salesCountdownRule->setCountdownMessage(
                         $this->getCountdownMessage($collection->getFirstItem()->getMessage())
                     );
@@ -166,8 +179,12 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
             }
         } catch (LocalizedException $e) {
             $this->logger->error($e->getMessage());
+            $salesCountdownRule->setCountdownEndDate('');
+            $salesCountdownRule->setCountdownMessage('');
         } catch (\Exception $e) {
             $this->logger->critical($e->getMessage());
+            $salesCountdownRule->setCountdownEndDate('');
+            $salesCountdownRule->setCountdownMessage('');
         }
 
         return $salesCountdownRule;
@@ -208,6 +225,27 @@ class CalculateCountdownRule implements CalculateCountdownRuleInterface
         $dateTime = new \DateTime('now', new \DateTimeZone($websiteTimeZone));
 
         return $dateTime->getTimestamp();
+    }
+
+    /**
+     * Format end date
+     *
+     * @param string|null $date
+     * @param int $websiteId
+     * @return string
+     * @throws \Exception
+     */
+    private function formatEndDate(?string $date, int $websiteId): string
+    {
+        if (empty($date)) {
+            return '';
+        }
+
+        $websiteTimeZone = $this->timezone->getConfigTimezone(ScopeInterface::SCOPE_WEBSITE, $websiteId);
+        $dateTime = new \DateTime($date, new \DateTimeZone($websiteTimeZone));
+        $dateTime->setTime(23, 59, 59);
+
+        return $dateTime->format(\DateTimeInterface::ATOM);
     }
 
     /**

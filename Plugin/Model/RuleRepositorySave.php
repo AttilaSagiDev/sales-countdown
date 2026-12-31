@@ -69,6 +69,8 @@ class RuleRepositorySave
             $productIds = $this->catalogProducts->getMatchingProductIds($rule);
             if (!empty($productIds)) {
                 $this->handleRuleProduct->execute($rule, $productIds);
+            } else {
+                $this->handleRuleProduct->removeRuleProducts((int)$rule->getRuleId());
             }
         }
 

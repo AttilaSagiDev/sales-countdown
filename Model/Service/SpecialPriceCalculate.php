@@ -16,6 +16,9 @@ use Magento\Framework\Escaper;
 use Psr\Log\LoggerInterface;
 use Space\SalesCountdown\Api\Data\SpecialPriceCountdownInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use Magento\Store\Model\ScopeInterface;
 
 class SpecialPriceCalculate implements SpecialPriceCalculateInterface
 {
@@ -40,6 +43,11 @@ class SpecialPriceCalculate implements SpecialPriceCalculateInterface
     private Escaper $escaper;
 
     /**
+     * @var TimezoneInterface
+     */
+    private TimezoneInterface $timezone;
+
+    /**
      * @var LoggerInterface
      */
     private LoggerInterface $logger;
@@ -51,6 +59,7 @@ class SpecialPriceCalculate implements SpecialPriceCalculateInterface
      * @param ProductRepositoryInterface $productRepository
      * @param ConfigInterface $config
      * @param Escaper $escaper
+     * @param TimezoneInterface $timezone
      * @param LoggerInterface $logger
      */
     public function __construct(
@@ -58,12 +67,14 @@ class SpecialPriceCalculate implements SpecialPriceCalculateInterface
         ProductRepositoryInterface $productRepository,
         ConfigInterface $config,
         Escaper $escaper,
+        TimezoneInterface $timezone,
         LoggerInterface $logger
     ) {
         $this->countdownFactory = $countdownFactory;
         $this->productRepository = $productRepository;
         $this->config = $config;
         $this->escaper = $escaper;
+        $this->timezone = $timezone;
         $this->logger = $logger;
     }
 
@@ -76,18 +87,26 @@ class SpecialPriceCalculate implements SpecialPriceCalculateInterface
     public function calculateEndDate(int $productId): SpecialPriceCountdownInterface
     {
         $salesCountdown = $this->countdownFactory->create();
+        if (!$this->config->isEnabled()) {
+            $salesCountdown->setCountdownEndDate('');
+            $salesCountdown->setCountdownMessage('');
+            return $salesCountdown;
+        }
         try {
             $product = $this->productRepository->getById($productId);
             if ($product->getId() > 0
                 && null !== $product->getCustomAttribute('special_to_date')
                 && (float)$product->getFinalPrice() === (float)$product->getSpecialPrice()
             ) {
-                $salesCountdown->setCountdownEndDate($product->getSpecialToDate());
+                $salesCountdown->setCountdownEndDate($this->formatEndDate($product->getSpecialToDate()));
                 $salesCountdown->setCountdownMessage($this->getSalesMessage());
             } else {
                 $salesCountdown->setCountdownEndDate('');
                 $salesCountdown->setCountdownMessage('');
             }
+        } catch (NoSuchEntityException $e) {
+            $salesCountdown->setCountdownEndDate('');
+            $salesCountdown->setCountdownMessage('');
         } catch (LocalizedException $e) {
             $this->logger->error($e->getMessage());
         } catch (\Exception $e) {
@@ -107,5 +126,25 @@ class SpecialPriceCalculate implements SpecialPriceCalculateInterface
         return $this->config->isShowCountdown()
             ? $this->escaper->escapeHtml($this->config->getCountdownText(), ['strong'])
             : $this->escaper->escapeHtml($this->config->getNotificationText(), ['strong']);
+    }
+
+    /**
+     * Format end date
+     *
+     * @param string|null $date
+     * @return string
+     * @throws \Exception
+     */
+    private function formatEndDate(?string $date): string
+    {
+        if (empty($date)) {
+            return '';
+        }
+
+        $storeTimeZone = $this->timezone->getConfigTimezone(ScopeInterface::SCOPE_STORE);
+        $dateTime = new \DateTime($date, new \DateTimeZone($storeTimeZone));
+        $dateTime->setTime(23, 59, 59);
+
+        return $dateTime->format(\DateTimeInterface::ATOM);
     }
 }

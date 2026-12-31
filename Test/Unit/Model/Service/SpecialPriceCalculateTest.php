@@ -20,7 +20,10 @@ use Psr\Log\LoggerInterface;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Framework\Api\AttributeInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\TestFramework\Unit\Helper\ObjectManager;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use Magento\Store\Model\ScopeInterface;
 
 class SpecialPriceCalculateTest extends TestCase
 {
@@ -55,9 +58,21 @@ class SpecialPriceCalculateTest extends TestCase
     private Escaper|MockObject $escaperMock;
 
     /**
+     * @var TimezoneInterface|MockObject
+     */
+    private TimezoneInterface|MockObject $timezoneMock;
+
+    /**
      * @var LoggerInterface|MockObject
      */
     private LoggerInterface|MockObject $loggerMock;
+
+    /**
+     * Module enabled flag returned by the config mock
+     *
+     * @var bool
+     */
+    private bool $isEnabled = true;
 
     protected function setUp(): void
     {
@@ -71,11 +86,16 @@ class SpecialPriceCalculateTest extends TestCase
         $this->productRepositoryMock = $this->createMock(ProductRepositoryInterface::class);
         $this->configMock = $this->createMock(ConfigInterface::class);
         $this->escaperMock = $this->createMock(Escaper::class);
+        $this->timezoneMock = $this->createMock(TimezoneInterface::class);
         $this->loggerMock = $this->createMock(LoggerInterface::class);
 
         $this->countdownFactoryMock->expects($this->any())
             ->method('create')
             ->willReturn($this->countdownMock);
+
+        $this->configMock->expects($this->any())
+            ->method('isEnabled')
+            ->willReturnCallback(fn (): bool => $this->isEnabled);
 
         $this->escaperMock->expects($this->any())
             ->method('escapeHtml')
@@ -88,6 +108,7 @@ class SpecialPriceCalculateTest extends TestCase
                 'productRepository' => $this->productRepositoryMock,
                 'config' => $this->configMock,
                 'escaper' => $this->escaperMock,
+                'timezone' => $this->timezoneMock,
                 'logger' => $this->loggerMock
             ]
         );
@@ -96,7 +117,8 @@ class SpecialPriceCalculateTest extends TestCase
     public function testCalculateEndDateOnSale(): void
     {
         $productId = 1;
-        $endDate = '2024-12-31';
+        $endDate = '2024-12-31 00:00:00';
+        $expectedEndDate = '2024-12-31T23:59:59-08:00';
         $message = 'Sale ends soon!';
 
         $productMock = $this->getMockBuilder(\Magento\Catalog\Model\Product::class)
@@ -123,9 +145,14 @@ class SpecialPriceCalculateTest extends TestCase
         $this->configMock->expects($this->once())->method('isShowCountdown')->willReturn(true);
         $this->configMock->expects($this->once())->method('getCountdownText')->willReturn($message);
 
+        $this->timezoneMock->expects($this->once())
+            ->method('getConfigTimezone')
+            ->with(ScopeInterface::SCOPE_STORE)
+            ->willReturn('America/Los_Angeles');
+
         $this->countdownMock->expects($this->once())
             ->method('setCountdownEndDate')
-            ->with($endDate)
+            ->with($expectedEndDate)
             ->willReturnSelf();
         $this->countdownMock->expects($this->once())
             ->method('setCountdownMessage')
@@ -168,6 +195,52 @@ class SpecialPriceCalculateTest extends TestCase
             ->method('setCountdownMessage')
             ->with('')
             ->willReturnSelf();
+
+        $result = $this->model->calculateEndDate($productId);
+        $this->assertSame($this->countdownMock, $result);
+    }
+
+    public function testCalculateEndDateDisabled(): void
+    {
+        $this->isEnabled = false;
+
+        $this->productRepositoryMock->expects($this->never())->method('getById');
+
+        $this->countdownMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->countdownMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
+        $result = $this->model->calculateEndDate(1);
+        $this->assertSame($this->countdownMock, $result);
+    }
+
+    public function testCalculateEndDateProductNotFound(): void
+    {
+        $productId = 99999;
+
+        $this->productRepositoryMock->expects($this->once())
+            ->method('getById')
+            ->with($productId)
+            ->willThrowException(
+                new NoSuchEntityException(__('The product with ID "%1" does not exist.', $productId))
+            );
+
+        $this->countdownMock->expects($this->once())
+            ->method('setCountdownEndDate')
+            ->with('')
+            ->willReturnSelf();
+        $this->countdownMock->expects($this->once())
+            ->method('setCountdownMessage')
+            ->with('')
+            ->willReturnSelf();
+
+        $this->loggerMock->expects($this->never())->method('error');
+        $this->loggerMock->expects($this->never())->method('critical');
 
         $result = $this->model->calculateEndDate($productId);
         $this->assertSame($this->countdownMock, $result);

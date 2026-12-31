@@ -20,7 +20,7 @@ class SpecialPriceCountdown extends AbstractModel implements SpecialPriceCountdo
      */
     public function getCountdownEndDate(): string
     {
-        return $this->getData(self::COUNTDOWN_END_DATE);
+        return (string)$this->getData(self::COUNTDOWN_END_DATE);
     }
 
     /**
@@ -30,7 +30,7 @@ class SpecialPriceCountdown extends AbstractModel implements SpecialPriceCountdo
      */
     public function getCountdownMessage(): string
     {
-        return $this->getData(self::COUNTDOWN_MESSAGE);
+        return (string)$this->getData(self::COUNTDOWN_MESSAGE);
     }
 
     /**
