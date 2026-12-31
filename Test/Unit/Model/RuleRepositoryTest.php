@@ -184,6 +184,37 @@ class RuleRepositoryTest extends TestCase
         $this->model->save($ruleMock);
     }
 
+    public function testSaveWithoutOrigDataMergesIntoStoredRule(): void
+    {
+        $ruleId = 5;
+        $data = ['rule_id' => $ruleId, 'is_active' => false];
+        $ruleMock = $this->createMock(Rule::class);
+        $ruleMock->method('getRuleId')->willReturn($ruleId);
+        $ruleMock->method('getId')->willReturn((string)$ruleId);
+        $ruleMock->method('getOrigData')->willReturn(null);
+        $ruleMock->method('getData')->willReturn($data);
+
+        $storedRuleMock = $this->createMock(Rule::class);
+        $storedRuleMock->method('getRuleId')->willReturn($ruleId);
+        $this->ruleFactoryMock->expects($this->once())
+            ->method('create')
+            ->willReturn($storedRuleMock);
+        $this->ruleResourceMock->expects($this->once())
+            ->method('load')
+            ->with($storedRuleMock, $ruleId);
+
+        $storedRuleMock->expects($this->once())
+            ->method('addData')
+            ->with($data)
+            ->willReturnSelf();
+        $this->hydratorMock->expects($this->never())->method($this->anything());
+        $this->ruleResourceMock->expects($this->once())
+            ->method('save')
+            ->with($storedRuleMock);
+
+        $this->assertSame($storedRuleMock, $this->model->save($ruleMock));
+    }
+
     public function testDelete(): void
     {
         $ruleMock = $this->createMock(Rule::class);

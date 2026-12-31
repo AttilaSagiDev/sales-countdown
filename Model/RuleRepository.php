@@ -152,7 +152,7 @@ class RuleRepository implements RuleRepositoryInterface
     public function save(RuleInterface $rule): Rule
     {
         if ($rule->getRuleId() && $rule instanceof Rule && !$rule->getOrigData()) {
-            $rule = $this->hydrator->hydrate($this->getById($rule->getId()), $this->hydrator->extract($rule));
+            $rule = $this->getById($rule->getRuleId())->addData($rule->getData());
         }
 
         try {
